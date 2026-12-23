@@ -1,5 +1,5 @@
 
-name: Build Pure Overlay v1.3.0
+name: Build Pure Overlay v1.3.1
 
 on:
   push:
@@ -32,14 +32,15 @@ jobs:
 
       - name: Extract Source ZIP
         run: |
-          if [ ! -f settings.gradle ]; then
-            unzip -o PureOverlay-v1.3.0-source.zip -d buildsrc
-            SETTINGS=$(find "$PWD/buildsrc" -name settings.gradle -print -quit)
-            test -n "$SETTINGS"
-            echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
-          else
-            echo "PROJECT_DIR=$PWD" >> "$GITHUB_ENV"
-          fi
+          mkdir -p buildsrc
+          unzip -o PureOverlay-v1.3.1-source.zip -d buildsrc
+
+          SETTINGS=$(find "$PWD/buildsrc" -type f \
+            \( -name settings.gradle -o -name settings.gradle.kts \) \
+            -print -quit)
+
+          test -n "$SETTINGS"
+          echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
 
       - name: Build APK
         run: |
@@ -48,11 +49,12 @@ jobs:
 
       - name: Prepare APK
         run: |
-          cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" PureOverlay-v1.3.0.apk
+          cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" \
+            PureOverlay-v1.3.1.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: PureOverlay-v1.3.0
-          path: PureOverlay-v1.3.0.apk
+          name: PureOverlay-v1.3.1
+          path: PureOverlay-v1.3.1.apk
           if-no-files-found: error
