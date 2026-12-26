@@ -1,5 +1,4 @@
-
-name: Build Pure Overlay v1.3.1
+name: Build PoolPredictor v1.2
 
 on:
   push:
@@ -14,6 +13,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
 
     steps:
       - name: Checkout Repository
@@ -25,36 +25,52 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK
+        run: |
+          sdkmanager "platforms;android-34" \
+          "build-tools;34.0.0"
 
       - name: Extract Source ZIP
         run: |
-          mkdir -p buildsrc
-          unzip -o PureOverlay-v1.3.1-source.zip -d buildsrc
+          mkdir -p project
+          unzip -o PoolPredictor-1.2-Overlay.zip -d project
 
-          SETTINGS=$(find "$PWD/buildsrc" -type f \
-            \( -name settings.gradle -o -name settings.gradle.kts \) \
-            -print -quit)
-
-          test -n "$SETTINGS"
-          echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
-
-      - name: Build APK
+      - name: Check Project
         run: |
-          cd "$PROJECT_DIR"
-          gradle :app:assembleDebug --no-daemon --console=plain
+          cd project
+          ls -la
+          test -f gradlew
+          test -f app/build.gradle
+          chmod +x gradlew
 
-      - name: Prepare APK
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Test Geometry
+        working-directory: project
+        run: bash test.sh
+
+      - name: Build Debug APK
+        working-directory: project
         run: |
-          cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" \
-            PureOverlay-v1.3.1.apk
+          ./gradlew clean :app:assembleDebug \
+            --no-daemon \
+            --stacktrace \
+            --warning-mode all
+
+      - name: Rename APK
+        run: |
+          mkdir -p output
+          cp project/app/build/outputs/apk/debug/app-debug.apk \
+          output/PoolPredictor-v1.2.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: PureOverlay-v1.3.1
-          path: PureOverlay-v1.3.1.apk
+          name: PoolPredictor-v1.2
+          path: output/PoolPredictor-v1.2.apk
           if-no-files-found: error
+          retention-days: 30
