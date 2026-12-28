@@ -20,21 +20,32 @@ jobs:
           java-version: '17'
       - name: Extract and test
         run: |
+          set -o pipefail
           rm -rf project
           unzip -qo PoolPredictor-1.9-Transparan.zip -d project
 
-          # Opsional: jika file patch hasil chat disimpan di repo (mis. patches/), timpa ke project.
+          # Jika folder patches/ ada di repo, timpa file Java hasil perbaikan sebelum test.
           for f in Rails.java Snap.java Overlay.java; do
             if [[ -f "patches/$f" ]]; then
               cp -f "patches/$f" "project/app/src/main/java/com/iwex/poolpredictor/$f"
+              echo "Patched: $f"
             fi
           done
 
           cd project
-          if [[ -f Checks.java ]]; then
-            nl -ba Checks.java | sed -n '120,160p' || true
-          fi
+          echo "=== test.sh ==="
+          cat test.sh || true
+
+          set +e
           bash test.sh
+          rc=$?
+          set -e
+
+          if (( rc != 0 )); then
+            echo "=== Checks.txt (baris 115-165) ==="
+            nl -ba Checks.txt | sed -n '115,165p' || true
+            exit "$rc"
+          fi
       - name: Prepare SDK 34
         run: |
           sdk="$ANDROID_HOME"
