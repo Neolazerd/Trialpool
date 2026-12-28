@@ -20,13 +20,21 @@ jobs:
           java-version: '17'
       - name: Extract and test
         run: |
-          mkdir project
-          if [[ -f PoolPredictor-1.9.1-Transparan.zip ]]; then
-            unzip -q PoolPredictor-1.9.1-Transparan.zip -d project
+          set -euo pipefail
+          dest="$RUNNER_TEMP/pool-source"
+          mkdir -p "$dest"
+          if [[ -f Pool191.zip ]]; then
+            unzip -p Pool191.zip PoolPredictor-1.9.1-Transparan.zip > "$RUNNER_TEMP/source.zip"
+            unzip -q "$RUNNER_TEMP/source.zip" -d "$dest"
+          elif [[ -f PoolPredictor-1.9.1-Transparan.zip ]]; then
+            unzip -q PoolPredictor-1.9.1-Transparan.zip -d "$dest"
+          elif [[ -f app/src/main/AndroidManifest.xml && -f Checks.txt && -f test.sh ]]; then
+            cp -r app Checks.txt test.sh "$dest/"
           else
-            cp -r app Checks.txt test.sh project/
+            echo "::error::Unggah Pool191.zip ke folder utama repositori dengan nama persis tersebut."
+            exit 1
           fi
-          cd project
+          cd "$dest"
           bash test.sh
       - name: Prepare SDK 34
         run: |
@@ -50,15 +58,15 @@ jobs:
           mkdir -p generated classes dex
           sed -e 's/<manifest /<manifest package="com.iwex.poolpredictor.manual" /' \
               -e 's/android:name="\./android:name="com.iwex.poolpredictor./g' \
-              project/app/src/main/AndroidManifest.xml > AndroidManifest.xml
-          aapt2 compile --dir project/app/src/main/res -o resources.zip
+              "$RUNNER_TEMP/pool-source/app"/src/main/AndroidManifest.xml > AndroidManifest.xml
+          aapt2 compile --dir "$RUNNER_TEMP/pool-source/app"/src/main/res -o resources.zip
           aapt2 link -o unsigned.apk -I "$ANDROID_JAR" --manifest AndroidManifest.xml \
             --java generated --custom-package com.iwex.poolpredictor \
             --min-sdk-version 21 --target-sdk-version 34 \
             --version-code 11 --version-name 1.9.1 resources.zip
       - name: Compile Java and DEX
         run: |
-          find project/app/src/main/java generated -name '*.java' > sources.txt
+          find "$RUNNER_TEMP/pool-source/app"/src/main/java generated -name '*.java' > sources.txt
           javac -encoding UTF-8 --release 8 -classpath "$ANDROID_JAR" -d classes @sources.txt
           jar cf app.jar -C classes .
           d8 --min-api 21 --lib "$ANDROID_JAR" --output dex app.jar
