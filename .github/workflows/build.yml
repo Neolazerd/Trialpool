@@ -1,4 +1,4 @@
-name: PoolPredictor 1.9 SDK
+name: PoolPredictor 1.9.1 SDK
 'on':
   push:
     branches: [main, master]
@@ -20,29 +20,14 @@ jobs:
           java-version: '17'
       - name: Extract and test
         run: |
-          set -o pipefail
-          rm -rf project
-          unzip -qo PoolPredictor-1.9-Transparan.zip -d project
-
-          # Jika folder patches/ tersedia di repo, terapkan perbaikan Java ke hasil ekstrak.
-          for f in Rails.java Snap.java Overlay.java; do
-            if [[ -f "patches/$f" ]]; then
-              cp -f "patches/$f" "project/app/src/main/java/com/iwex/poolpredictor/$f"
-              echo "Patched: $f"
-            fi
-          done
-
-          cd project
-          set +e
-          bash test.sh
-          rc=$?
-          set -e
-
-          if (( rc != 0 )); then
-            echo "=== Checks.txt (baris 120-165) ==="
-            nl -ba Checks.txt | sed -n '120,165p' || true
-            exit "$rc"
+          mkdir project
+          if [[ -f PoolPredictor-1.9.1-Transparan.zip ]]; then
+            unzip -q PoolPredictor-1.9.1-Transparan.zip -d project
+          else
+            cp -r app Checks.txt test.sh project/
           fi
+          cd project
+          bash test.sh
       - name: Prepare SDK 34
         run: |
           sdk="$ANDROID_HOME"
@@ -54,7 +39,7 @@ jobs:
           if (( ${#missing[@]} )); then
             manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
             [[ -x "$manager" ]] || manager="$(command -v sdkmanager)"
-            yes | "$manager" --sdk_root="$sdk" "${missing[@]}"
+            "$manager" --sdk_root="$sdk" "${missing[@]}"
           fi
           test -f "$jar"
           for tool in aapt2 d8 zipalign apksigner; do test -x "$bt/$tool"; done
@@ -62,7 +47,6 @@ jobs:
           echo "ANDROID_JAR=$jar" >> "$GITHUB_ENV"
       - name: Compile resources
         run: |
-          rm -rf generated classes dex resources.zip unsigned.apk aligned.apk app.jar sources.txt badging.txt
           mkdir -p generated classes dex
           sed -e 's/<manifest /<manifest package="com.iwex.poolpredictor.manual" /' \
               -e 's/android:name="\./android:name="com.iwex.poolpredictor./g' \
@@ -71,7 +55,7 @@ jobs:
           aapt2 link -o unsigned.apk -I "$ANDROID_JAR" --manifest AndroidManifest.xml \
             --java generated --custom-package com.iwex.poolpredictor \
             --min-sdk-version 21 --target-sdk-version 34 \
-            --version-code 10 --version-name 1.9 resources.zip
+            --version-code 11 --version-name 1.9.1 resources.zip
       - name: Compile Java and DEX
         run: |
           find project/app/src/main/java generated -name '*.java' > sources.txt
@@ -85,7 +69,7 @@ jobs:
           keytool -genkeypair -keystore "$RUNNER_TEMP/test.p12" -storetype PKCS12 \
             -storepass android -keypass android -alias androiddebugkey \
             -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          apk=PoolPredictor-v1.9.apk
+          apk=PoolPredictor-v1.9.1.apk
           apksigner sign --ks "$RUNNER_TEMP/test.p12" --ks-pass pass:android \
             --key-pass pass:android --out "$apk" aligned.apk
           apksigner verify --verbose "$apk"
@@ -94,6 +78,6 @@ jobs:
           grep -F "launchable-activity: name='com.iwex.poolpredictor.MainActivity'" badging.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: PoolPredictor-v1.9
-          path: PoolPredictor-v1.9.apk
+          name: PoolPredictor-v1.9.1
+          path: PoolPredictor-v1.9.1.apk
           if-no-files-found: error
