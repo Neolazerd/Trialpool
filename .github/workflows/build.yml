@@ -31,7 +31,31 @@ jobs:
             exit 1
           fi
           cd "$dest"
-          bash test.sh
+          if ! find . -path '*/app/src/main/AndroidManifest.xml' | grep -q .; then
+            while IFS= read -r z; do
+              unzip -qo "$z" -d "$(mktemp -d ./src.XXXXXX)"
+            done < <(find . -iname '*.zip')
+          fi
+          m=$(find . -path '*/app/src/main/AndroidManifest.xml' -print -quit)
+          if [[ -z "$m" ]]; then
+            find . -type f | head -40
+            echo "::error::ZIP tidak berisi kode sumber Android"
+            exit 1
+          fi
+          root=${m%/app/src/main/AndroidManifest.xml}
+          if [[ "$root" != "." ]]; then
+            cp -r "$root/app" .
+            cd "$root"
+          fi
+          if [[ -f test.sh && -f Checks.txt ]]; then
+            bash test.sh
+          elif [[ -f Checks.txt ]]; then
+            cat Checks.txt app/src/main/java/com/iwex/poolpredictor/{Rails,LineDrag,Snap,RailBar}.java | sed '/^package /d' > Checks.java
+            java -ea Checks.java
+          else
+            echo "::error::Checks.txt tidak ada. Periksa isi ZIP."
+            exit 1
+          fi
       - name: Prepare SDK 34
         run: |
           sdk="$ANDROID_HOME"
