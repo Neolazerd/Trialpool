@@ -1,4 +1,4 @@
-name: PoolPredictor 2.1.2 SDK
+name: PoolPredictor 2.1.4 SDK
 'on':
   push:
     branches: [main, master]
@@ -22,12 +22,12 @@ jobs:
         run: |
           dest="$RUNNER_TEMP/pool-source"
           mkdir -p "$dest"
-          if [[ -f Ban212.zip ]]; then
-            unzip -q Ban212.zip -d "$dest"
+          if [[ -f Ban214.zip ]]; then
+            unzip -q Ban214.zip -d "$dest"
           elif [[ -f app/src/main/AndroidManifest.xml && -f Checks.txt && -f test.sh ]]; then
             cp -r app Checks.txt test.sh "$dest/"
           else
-            echo "::error::Unggah Ban212.zip di direktori utama repositori."
+            echo "::error::Unggah Ban214.zip di direktori utama repositori."
             exit 1
           fi
           cd "$dest"
@@ -83,7 +83,7 @@ jobs:
           aapt2 link -o unsigned.apk -I "$ANDROID_JAR" --manifest AndroidManifest.xml \
             --java generated --custom-package com.iwex.poolpredictor \
             --min-sdk-version 21 --target-sdk-version 34 \
-            --version-code 32 --version-name 2.1.2 resources.zip
+            --version-code 34 --version-name 2.1.4 resources.zip
       - name: Compile Java and DEX
         run: |
           find "$RUNNER_TEMP/pool-source/app"/src/main/java generated -name '*.java' > sources.txt
@@ -97,7 +97,7 @@ jobs:
           keytool -genkeypair -keystore "$RUNNER_TEMP/test.p12" -storetype PKCS12 \
             -storepass android -keypass android -alias androiddebugkey \
             -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          apk=PoolPredictor-v2.1.2.apk
+          apk=PoolPredictor-v2.1.4.apk
           apksigner sign --ks "$RUNNER_TEMP/test.p12" --ks-pass pass:android \
             --key-pass pass:android --out "$apk" aligned.apk
           apksigner verify --verbose "$apk"
@@ -106,6 +106,6 @@ jobs:
           grep -F "launchable-activity: name='com.iwex.poolpredictor.MainActivity'" badging.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: PoolPredictor-v2.1.2
-          path: PoolPredictor-v2.1.2.apk
+          name: PoolPredictor-v2.1.4
+          path: PoolPredictor-v2.1.4.apk
           if-no-files-found: error
